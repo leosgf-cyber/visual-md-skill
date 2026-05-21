@@ -1,6 +1,6 @@
 ---
 name: visual-md
-description: SLASH-COMMAND-ONLY. Invoke ONLY when the user explicitly types the literal `/visual-md` slash command. Renders a Markdown file into a polished dark-mode HTML page (Linear/Vercel aesthetic) for stakeholder/client consumption. Aggressively strips technical content — code blocks, file paths, directory trees, shell commands, schemas, env vars, backticked technical terms — and rewrites them into business-grade prose. Preserves goals, decisions, numbers, dates, costs, comparisons, and rationale. Output is a self-contained `.visual.html` saved next to the source MD. Never auto-trigger on phrases like "make this pretty," "render this," or a bare .md filename.
+description: SLASH-COMMAND-ONLY. Invoke ONLY when the user explicitly types the literal `/visual-md` slash command (optionally with `--prototype` flag). Renders a Markdown file into a polished dark-mode HTML page (Linear/Vercel aesthetic) for stakeholder/client consumption. Aggressively strips technical content — code blocks, file paths, directory trees, shell commands, schemas, env vars, backticked technical terms — and rewrites them into business-grade prose. Preserves goals, decisions, numbers, dates, costs, comparisons, and rationale. When `--prototype` is passed AND the spec describes UI, appends a labeled wireframe mock after the executive sections. Output is a self-contained `.visual.html` saved next to the source MD. Never auto-trigger on phrases like "make this pretty," "render this," or a bare .md filename.
 ---
 
 # Visual MD
@@ -9,7 +9,11 @@ Render a Markdown file into an executive-grade HTML page. The goal is a doc a no
 
 ## When to invoke
 
-**Slash-command only.** Run when the user literally types `/visual-md <path-to-file.md>`. That is the sole trigger.
+**Slash-command only.** Run when the user literally types `/visual-md <path-to-file.md>` (with an optional `--prototype` flag at the end). That is the sole trigger.
+
+Accepted forms:
+- `/visual-md path/to/spec.md` → default executive-only render
+- `/visual-md path/to/spec.md --prototype` → executive render PLUS a wireframe section appended at the end (only if the spec describes UI; otherwise the flag is silently ignored)
 
 Do NOT invoke on:
 - Casual asks like "make this pretty" or "render this MD"
@@ -21,12 +25,14 @@ Do NOT invoke on:
 
 When invoked, follow these steps exactly:
 
-1. **Read the source MD** at the path provided.
-2. **Decide the document's spine** — title, subtitle, key sections, stand-out numbers/dates/costs, and the overall narrative arc.
-3. **Filter aggressively** (see Filter Rules below). Anything technical gets either stripped or rewritten in business prose.
-4. **Generate self-contained HTML** using the template + section patterns below.
-5. **Save** as `<source-dir>/<source-name>.visual.html` (same dir as source, swap `.md` → `.visual.html`).
-6. **Report** the output path to the user. Do NOT open or describe the file content — just point to it.
+1. **Parse the invocation** — extract the MD path and check whether `--prototype` is present anywhere in the argument list. Set `PROTOTYPE_REQUESTED = true` if so, otherwise `false`.
+2. **Read the source MD** at the path provided.
+3. **Decide the document's spine** — title, subtitle, key sections, stand-out numbers/dates/costs, and the overall narrative arc.
+4. **Filter aggressively** (see Filter Rules below). Anything technical gets either stripped or rewritten in business prose.
+5. **Generate self-contained HTML** using the template + section patterns below.
+6. **If `PROTOTYPE_REQUESTED` is true:** decide whether the spec describes UI worth mocking (see Prototype Section Pattern below). If yes, append a wireframe section AFTER the executive sections. If no UI is described, skip the prototype section silently — do not insert an empty placeholder, do not warn the user.
+7. **Save** as `<source-dir>/<source-name>.visual.html` (same dir as source, swap `.md` → `.visual.html`).
+8. **Report** the output path to the user. Do NOT open or describe the file content — just point to it.
 
 ## Filter Rules (aggressive)
 
@@ -107,6 +113,7 @@ Use this CSS verbatim (do not abbreviate or modify). The template establishes th
   .meta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
   .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface); border: 1px solid var(--border-2); border-radius: 999px; font-size: 13px; color: var(--text-dim); }
   .badge.status { color: var(--warn); border-color: rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.06); }
+  .badge.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.08); font-weight: 600; letter-spacing: 0.04em; }
   .badge.success { color: var(--success); border-color: rgba(74, 222, 128, 0.3); background: rgba(74, 222, 128, 0.06); }
   .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   section { margin-bottom: 56px; }
@@ -252,6 +259,112 @@ Variants: `.callout.warn` for warnings, `.callout.success` for confirmations.
   {{SOURCE FILENAME WITHOUT PATH}}
 </footer>
 ```
+
+## Prototype Section Pattern
+
+**Opt-in via the `--prototype` flag on the slash-command invocation.** Without the flag, never render this section.
+
+### When to include the prototype
+
+Render the prototype **only if BOTH** are true:
+
+1. The user passed `--prototype` in the slash-command arguments.
+2. The source MD describes UI worth mocking — search bars, drawers, cards, tables, forms, modals, tab strips, dashboards, layouts, etc.
+
+**Skip silently** when:
+- The flag is absent (default behavior).
+- The flag is present but the spec is backend-only / API-only / data-only (e.g., "Add a CSV exporter to the scrape pipeline", "Refactor the worker queue", "Migrate from X to Y") and contains no UI elements.
+
+Do NOT insert an empty placeholder. Do NOT tell the user "no UI detected." Just omit the section. If you are unsure, prefer omission — a missing wireframe is better than a misleading one.
+
+### Placement
+
+Append the prototype section **AFTER all executive sections** (Hero, Stats, Scope, Decisions, Flow, Comparison, Callouts, etc.) and **BEFORE the footer**. The reader should encounter the WHY first and the visual hint last.
+
+### Required warning badge
+
+The prototype section MUST open with an unmistakable badge so a stakeholder doesn't mistake the mock for a screenshot of finished UI. Use the existing `.badge.warn` style from the template's CSS — do NOT invent a new style.
+
+```html
+<section>
+  <h2>Prévia visual · Wireframe</h2>
+  <div class="meta-row" style="margin-top: 0; margin-bottom: 24px;">
+    <span class="badge warn"><span class="dot"></span>PROTÓTIPO · NÃO IMPLEMENTADO · WIREFRAME</span>
+  </div>
+  <p>Esta é uma representação aproximada da interface descrita — formas e rótulos, não pixels finais.</p>
+  {{PROTOTYPE BODY}}
+</section>
+```
+
+### Locked design tokens
+
+The prototype is a **wireframe**, not a Figma replacement. It must use **only** the CSS variables and utility classes already defined in the template. Do NOT:
+
+- Add new `<style>` blocks or new CSS classes
+- Invent new colors, fonts, gradients, or radii
+- Use inline `style` attributes beyond minor layout adjustments (`width`, `gap`, `padding`, `margin`, `display`, `grid-template-columns`) that reference the template's variables
+
+What you CAN use:
+
+- All `var(--*)` tokens: `--bg`, `--surface`, `--surface-2`, `--border`, `--border-2`, `--text`, `--text-dim`, `--text-mute`, `--accent`, `--accent-dim`, `--success`, `--warn`, `--danger`, `--radius`, `--radius-sm`
+- Existing classes: `.badge`, `.stat-grid`, `.stat`, `.table-wrap`, `.callout`, `.panel`, `.flow`, `.flow-node`, `.two-col`
+- Inline `style` with the above tokens to compose new layouts (e.g., `style="background: var(--surface); border: 1px solid var(--border-2); border-radius: var(--radius-sm); padding: 14px;"`)
+
+### Example HTML scaffold (search-bar + filters drawer)
+
+```html
+<section>
+  <h2>Prévia visual · Wireframe</h2>
+  <div class="meta-row" style="margin-top: 0; margin-bottom: 24px;">
+    <span class="badge warn"><span class="dot"></span>PROTÓTIPO · NÃO IMPLEMENTADO · WIREFRAME</span>
+  </div>
+  <p>Forma e rótulos aproximados dos componentes — não substitui o design final.</p>
+
+  <!-- Search bar mock -->
+  <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border-2); border-radius: var(--radius-sm); margin-bottom: 12px;">
+    <span style="color: var(--text-mute);">🔍</span>
+    <span style="flex: 1; color: var(--text-mute);">Buscar posts em todas as plataformas…</span>
+    <span style="padding: 4px 10px; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: var(--radius-sm); color: var(--text-dim); font-size: 13px;">⚙ Filtros</span>
+  </div>
+
+  <!-- Filters drawer mock -->
+  <div style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 18px; margin-bottom: 16px;">
+    <div style="display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: center; margin-bottom: 10px;">
+      <span style="color: var(--text-dim); font-size: 13px;">Período</span>
+      <span style="color: var(--text-mute); font-size: 13px;">Março 2026 → Maio 2026</span>
+    </div>
+    <div style="display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: center; margin-bottom: 10px;">
+      <span style="color: var(--text-dim); font-size: 13px;">Patrocinado</span>
+      <span>
+        <span style="padding: 4px 10px; background: var(--accent); color: var(--bg); border-radius: 999px; font-size: 12px; font-weight: 600;">Todos</span>
+        <span style="padding: 4px 10px; color: var(--text-mute); font-size: 12px;">Sim</span>
+        <span style="padding: 4px 10px; color: var(--text-mute); font-size: 12px;">Não</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Results header + sample card -->
+  <p style="color: var(--text-mute); font-size: 13px; margin-bottom: 8px;">42 resultados de 285</p>
+  <div style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px;">
+    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 6px;">
+      <strong style="color: var(--text);">Exemplo de post</strong>
+      <span style="padding: 2px 8px; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 999px; font-size: 11px; color: var(--accent);">IG</span>
+    </div>
+    <p style="color: var(--text-dim); font-size: 13px;">Pré-visualização do card de resultado…</p>
+  </div>
+</section>
+```
+
+### What the prototype IS and IS NOT
+
+| The prototype IS | The prototype is NOT |
+|---|---|
+| A wireframe showing component shapes and labels | A pixel-perfect Figma comp |
+| A way for a stakeholder to visualize the described UI | A screenshot of working software |
+| Built only with existing CSS variables and classes | An excuse to introduce new colors, fonts, or layouts |
+| Static HTML (no JS, no real interactivity) | A live demo |
+
+If the prototype is starting to look like a real interface, you have over-engineered it. Pull back to shapes + labels.
 
 ## Decision Rubric
 
